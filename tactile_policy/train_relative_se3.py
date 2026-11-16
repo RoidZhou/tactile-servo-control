@@ -23,7 +23,7 @@ except ImportError:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset-root", type=Path, default=Path("/media/zhou/Elements SE/YBZHOU/nut_relative_ou_217"))
+    parser.add_argument("--dataset-root", type=Path, default=Path("/media/zhou/Elements SE/YBZHOU/nut_relative_ou_700"))
     parser.add_argument("--output-dir", type=Path, default=None,
                         help="Defaults to the original directory for spatial, or a backbone-specific directory.")
     parser.add_argument(
@@ -32,8 +32,13 @@ def parse_args() -> argparse.Namespace:
         help=("Tactile input. depth uses embedded left/right depth PNGs, the "
               "training-set maximum divisor, and native image resolution."),
     )
-    parser.add_argument("--backbone", choices=PAIRWISE_BACKBONES, default="spatial",
-                        help="spatial preserves the original four-hand model; others encode each bilateral frame.")
+    parser.add_argument(
+        "--backbone", choices=PAIRWISE_BACKBONES, default="spatial",
+        help=("spatial preserves the distributed-force model; "
+              "native_depth_cnn jointly encodes four depth maps; "
+              "shared_native_depth_cnn applies one shared encoder independently "
+              "to L(t1), L(t2), R(t1), R(t2), as in the reference project."),
+    )
     parser.add_argument("--feature-dim", type=int, default=128,
                         help="Per-frame feature size for create_model backbones; unused by spatial.")
     parser.add_argument("--grid-size", type=int, default=20,
@@ -61,15 +66,18 @@ def parse_args() -> argparse.Namespace:
         help="Normalization limits dx,dy,dz(m), drx,dry,drz(rad), matching OU limits.",
     )
     args = parser.parse_args()
+    depth_backbones = ("native_depth_cnn", "shared_native_depth_cnn")
     if args.input_modality == "depth":
-        if args.backbone not in ("spatial", "native_depth_cnn"):
+        if args.backbone == "spatial":
+            # Preserve the previous command-line default for depth training.
+            args.backbone = "native_depth_cnn"
+        elif args.backbone not in depth_backbones:
             parser.error(
-                "--input-modality depth uses the train_pose_real_image.py "
-                "NativeDepthCNN; omit --backbone or set --backbone native_depth_cnn"
+                "--input-modality depth requires --backbone native_depth_cnn "
+                "or --backbone shared_native_depth_cnn"
             )
-        args.backbone = "native_depth_cnn"
-    elif args.backbone == "native_depth_cnn":
-        parser.error("--backbone native_depth_cnn requires --input-modality depth")
+    elif args.backbone in depth_backbones:
+        parser.error(f"--backbone {args.backbone} requires --input-modality depth")
     for name in ("feature_dim", "grid_size", "image_size"):
         if getattr(args, name) <= 0:
             parser.error(f"--{name.replace('_', '-')} must be positive")

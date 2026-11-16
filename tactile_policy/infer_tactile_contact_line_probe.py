@@ -80,7 +80,7 @@ def load_model(path: Path, device: torch.device):
     model_type = checkpoint.get("model_type")
     if model_type not in (
         "pairwise_tactile_se3", "pairwise_backbone_se3",
-        "pairwise_native_depth_se3",
+        "pairwise_native_depth_se3", "pairwise_shared_native_depth_se3",
     ):
         raise ValueError(f"Unsupported contact-line model_type: {model_type!r}")
     model = load_pairwise_model(checkpoint, device)
@@ -88,7 +88,10 @@ def load_model(path: Path, device: torch.device):
         key: np.asarray(checkpoint["normalization"][key], dtype=np.float32)
         for key in ("input_mean", "input_std", "target_limit")
     })
-    channels = 2 if model_type == "pairwise_native_depth_se3" else 6
+    depth_model_types = (
+        "pairwise_native_depth_se3", "pairwise_shared_native_depth_se3",
+    )
+    channels = 2 if model_type in depth_model_types else 6
     if (normalization.input_mean.shape != (channels,)
             or normalization.input_std.shape != (channels,)
             or normalization.target_limit.shape != (6,)
@@ -99,7 +102,7 @@ def load_model(path: Path, device: torch.device):
             or np.any(normalization.input_std <= 0)
             or np.any(normalization.target_limit <= 0)):
         raise ValueError("Invalid paired-model normalization")
-    if model_type == "pairwise_native_depth_se3":
+    if model_type in depth_model_types:
         preprocessing = checkpoint.get("input_preprocessing", {})
         if (checkpoint.get("input_modality") != "depth"
                 or checkpoint.get("input_keys") != [
@@ -531,7 +534,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Left/right force norms measured before external nut/bolt contact.",
     )
     evidence.add_argument(
-        "--contact-line-contact-change-n", type=float, default=0.1,
+        "--contact-line-contact-change-n", type=float, default=0.5,
         help="Force change required to acquire external contact, in N.",
     )
     evidence.add_argument(

@@ -546,6 +546,7 @@ def load_model(path: Path, device: torch.device):
         "pairwise_tactile_se3",
         "pairwise_backbone_se3",
         "pairwise_native_depth_se3",
+        "pairwise_shared_native_depth_se3",
     ):
         from tactile_policy.model import load_pairwise_model
         from tactile_policy.data_relative_se3 import PairNormalization
@@ -554,7 +555,10 @@ def load_model(path: Path, device: torch.device):
             key: np.asarray(checkpoint["normalization"][key], dtype=np.float32)
             for key in ("input_mean", "input_std", "target_limit")
         })
-        expected_channels = 2 if model_type == "pairwise_native_depth_se3" else 6
+        depth_pair_types = (
+            "pairwise_native_depth_se3", "pairwise_shared_native_depth_se3",
+        )
+        expected_channels = 2 if model_type in depth_pair_types else 6
         if (norm.input_mean.shape != (expected_channels,)
                 or norm.input_std.shape != (expected_channels,)
                 or norm.target_limit.shape != (6,)
@@ -562,7 +566,7 @@ def load_model(path: Path, device: torch.device):
                            (norm.input_mean, norm.input_std, norm.target_limit))
                 or np.any(norm.input_std <= 0) or np.any(norm.target_limit <= 0)):
             raise ValueError("Invalid paired-model normalization")
-        if model_type == "pairwise_native_depth_se3":
+        if model_type in depth_pair_types:
             preprocessing = checkpoint.get("input_preprocessing", {})
             expected_keys = [
                 "observation.tactile_left.depth",

@@ -10,9 +10,13 @@ MODEL_TYPES = (
     "fcn", "simple_cnn", "posenet_cnn", "nature_cnn", "resnet", "vit",
     "tactile_tokenizer",
 )
-PAIRWISE_BACKBONES = ("spatial",) + MODEL_TYPES + ("native_depth_cnn",)
+PAIRWISE_BACKBONES = (
+    ("spatial",) + MODEL_TYPES
+    + ("native_depth_cnn", "shared_native_depth_cnn")
+)
 PAIRWISE_MODEL_TYPES = (
-    "pairwise_tactile_se3", "pairwise_backbone_se3", "pairwise_native_depth_se3",
+    "pairwise_tactile_se3", "pairwise_backbone_se3",
+    "pairwise_native_depth_se3", "pairwise_shared_native_depth_se3",
 )
 
 
@@ -486,6 +490,101 @@ class PairwiseNativeDepthSE3Regressor(nn.Module):
         return self.encoder(tactile_pair.reshape(batch, 4, *self.input_hw))
 
 
+class SharedNativeDepthEncoder(nn.Module):
+    """Shared single-image encoder for the four original-project branches.
+
+    The original active-extrinsic-contact tactile model applies one CNN to
+    left_t1, left_t2, right_t1 and right_t2 independently.  XENSE depth is
+    much smaller than the original 300x218 RGB input, so this encoder keeps
+    the native 35x20 grid while retaining the original 1024 -> 512 embedding
+    projection.
+    """
+
+    def __init__(self, input_hw: tuple[int, int] = (35, 20),
+                 embedding_dim: int = 512) -> None:
+        super().__init__()
+        self.input_hw = tuple(int(value) for value in input_hw)
+        self.embedding_dim = int(embedding_dim)
+        if len(self.input_hw) != 2 or min(self.input_hw) < 4:
+            raise ValueError("input_hw must contain height and width >= 4")
+        if self.embedding_dim <= 0:
+            raise ValueError("embedding_dim must be positive")
+        self.features = nn.Sequential(
+            nn.Conv2d(1, 32, 3, padding=1),
+            nn.BatchNorm2d(32), nn.ReLU(inplace=True),
+            nn.MaxPool2d(2),
+            nn.Conv2d(32, 64, 3, padding=1),
+            nn.BatchNorm2d(64), nn.ReLU(inplace=True),
+            nn.MaxPool2d(2),
+            nn.Conv2d(64, 64, 3, padding=1),
+            nn.BatchNorm2d(64), nn.ReLU(inplace=True),
+        )
+        height, width = self.input_hw
+        feature_dim = 64 * (height // 4) * (width // 4)
+        self.projection = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(feature_dim, 1024), nn.ReLU(inplace=True),
+            nn.Linear(1024, self.embedding_dim),
+        )
+
+    def forward(self, image: torch.Tensor) -> torch.Tensor:
+        expected = (1, *self.input_hw)
+        if image.ndim != 4 or tuple(image.shape[1:]) != expected:
+            raise ValueError(
+                f"Expected [B,{expected[0]},{expected[1]},{expected[2]}], "
+                f"got {tuple(image.shape)}"
+            )
+        return self.projection(self.features(image))
+
+
+class PairwiseSharedNativeDepthSE3Regressor(nn.Module):
+    """Original-project four-branch shared encoder for native XENSE depth.
+
+    Input is ``[B,time=2,finger=2,H,W]``.  One encoder is shared by the four
+    images, whose embeddings are concatenated in the reference implementation
+    order ``left_t1, left_t2, right_t1, right_t2`` before six-DoF regression.
+    """
+
+    def __init__(self, input_hw: tuple[int, int] = (35, 20)) -> None:
+        super().__init__()
+        self.input_hw = tuple(int(value) for value in input_hw)
+        self.embedding_dim = 512
+        self.model_type = "pairwise_shared_native_depth_se3"
+        self.model_config = {"input_hw": list(self.input_hw)}
+        self.tactile_input_kind = "paired_depth"
+        self.encoder = SharedNativeDepthEncoder(
+            input_hw=self.input_hw, embedding_dim=self.embedding_dim
+        )
+        self.head = nn.Sequential(
+            nn.Linear(4 * self.embedding_dim, 512), nn.ReLU(inplace=True),
+            nn.Dropout(0.15),
+            nn.Linear(512, 512), nn.ReLU(inplace=True), nn.Dropout(0.15),
+            nn.Linear(512, 256), nn.ReLU(inplace=True), nn.Dropout(0.15),
+            nn.Linear(256, 6), nn.Tanh(),
+        )
+
+    def forward(self, tactile_pair: torch.Tensor) -> torch.Tensor:
+        expected = (2, 2, *self.input_hw)
+        if tactile_pair.ndim != 5 or tuple(tactile_pair.shape[1:]) != expected:
+            raise ValueError(
+                f"Expected [B,{','.join(map(str, expected))}], "
+                f"got {tuple(tactile_pair.shape)}"
+            )
+        # Match DecoderFC(cnn(L1), cnn(L2), cnn(R1), cnn(R2)): four calls to
+        # one encoder instance. Separate calls also preserve the reference
+        # project's per-branch BatchNorm update behavior during training.
+        embeddings = torch.cat(
+            (
+                self.encoder(tactile_pair[:, 0, 0, None]),
+                self.encoder(tactile_pair[:, 1, 0, None]),
+                self.encoder(tactile_pair[:, 0, 1, None]),
+                self.encoder(tactile_pair[:, 1, 1, None]),
+            ),
+            dim=1,
+        )
+        return self.head(embeddings)
+
+
 def create_pairwise_model(backbone: str = "spatial", feature_dim: int = 128,
                           grid_size: int = 20, image_size: int = 128,
                           input_hw: tuple[int, int] = (35, 20)) -> nn.Module:
@@ -498,6 +597,8 @@ def create_pairwise_model(backbone: str = "spatial", feature_dim: int = 128,
         return model
     if backbone == "native_depth_cnn":
         return PairwiseNativeDepthSE3Regressor(input_hw=input_hw)
+    if backbone == "shared_native_depth_cnn":
+        return PairwiseSharedNativeDepthSE3Regressor(input_hw=input_hw)
     return PairwiseBackboneSE3Regressor(backbone, feature_dim, grid_size, image_size)
 
 
@@ -523,6 +624,19 @@ def load_pairwise_model(checkpoint: dict, device="cpu") -> nn.Module:
             raise ValueError("Depth checkpoint has invalid input_hw")
         model = create_pairwise_model(
             backbone="native_depth_cnn", input_hw=tuple(input_hw)
+        )
+    elif model_type == "pairwise_shared_native_depth_se3":
+        config = checkpoint.get("model_config")
+        if not isinstance(config, dict) or set(config) != {"input_hw"}:
+            raise ValueError(
+                "Shared depth checkpoint requires model_config={'input_hw': [H, W]}"
+            )
+        input_hw = config["input_hw"]
+        if (not isinstance(input_hw, (list, tuple)) or len(input_hw) != 2
+                or any(not isinstance(value, int) or value < 4 for value in input_hw)):
+            raise ValueError("Shared depth checkpoint has invalid input_hw")
+        model = create_pairwise_model(
+            backbone="shared_native_depth_cnn", input_hw=tuple(input_hw)
         )
     else:
         raise ValueError(f"Unsupported paired model type: {model_type!r}")
