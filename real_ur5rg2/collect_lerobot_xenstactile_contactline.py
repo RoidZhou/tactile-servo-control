@@ -58,8 +58,10 @@ RESET_TCP_POSITION = np.asarray([ 0.107776706, -0.696389763,  0.199836926], dtyp
 # 0913 标定 TCP [0.0375347175, -0.5471017194, 0.1395914136（最低0.1300 最高0.1442 推荐0.135）, 1.7494575414, -2.6057112457, -0.000631384839]
 # ABS_TCP_BD = [0.0375347175, -0.5471017194, 0.137, 0.0, np.pi, 0.0]
 
-# 10.18标定
-ABS_TCP_BD = [0.0368, -0.6959, 0.137, 0.0, np.pi, 0.0]
+# 10.18标定 轴位置
+# ABS_TCP_BD = [0.0368, -0.6959, 0.157, 0.0, np.pi, 0.0]
+# 螺栓位置
+ABS_TCP_BD = [0.0365, -0.5474, 0.137, 0.0, np.pi, 0.0]
 CALIBRATED_TCP_POSE_BASE = np.asarray(
     ABS_TCP_BD,
     dtype=np.float64,
@@ -80,7 +82,7 @@ RESET_TCP_POSITION_RANDOM_RANGE_Z = 0.003
 RESET_TCP_X_ROTATION_MIN_DEG = 0.0
 RESET_TCP_X_ROTATION_RANGE_DEG = 10.0
 RESET_TCP_Y_ROTATION_MIN_DEG = 0.0
-RESET_TCP_Y_ROTATION_RANGE_DEG = 2.0
+RESET_TCP_Y_ROTATION_RANGE_DEG = 0.5
 
 # RESET_TCP_POSITION_RANDOM_MIN_X = 0.000
 # RESET_TCP_POSITION_RANDOM_RANGE_X = 0.000
@@ -1796,22 +1798,22 @@ def sample_random_reset_tcp() -> np.ndarray:
     #    这里是 BASE 坐标系 XYZ
     # ===================================================
 
-    x_offset = np.random.uniform(
-        RESET_TCP_POSITION_RANDOM_MIN_X,
-        RESET_TCP_POSITION_RANDOM_RANGE_X,
-    )
+    # x_offset = np.random.uniform(
+    #     RESET_TCP_POSITION_RANDOM_MIN_X,
+    #     RESET_TCP_POSITION_RANDOM_RANGE_X,
+    # )
 
-    x_offset *= np.random.choice(
-        (-1.0, 1.0)
-    )
+    # x_offset *= np.random.choice(
+    #     (-1.0, 1.0)
+    # )
 
     position_offset = np.asarray(
         [
-            # np.random.uniform(
-            #     -RESET_TCP_POSITION_RANDOM_RANGE_X,
-            #     RESET_TCP_POSITION_RANDOM_RANGE_X,
-            # ),
-            x_offset,
+            np.random.uniform(
+                -RESET_TCP_POSITION_RANDOM_RANGE_X,
+                RESET_TCP_POSITION_RANDOM_RANGE_X,
+            ),
+            # x_offset,
             
             np.random.uniform(
                 -RESET_TCP_POSITION_RANDOM_RANGE_Y,
@@ -1840,13 +1842,13 @@ def sample_random_reset_tcp() -> np.ndarray:
         RESET_TCP_X_ROTATION_RANGE_DEG,
     )
 
-    x_angle_deg = np.random.uniform(
-        RESET_TCP_X_ROTATION_MIN_DEG,
-        RESET_TCP_X_ROTATION_RANGE_DEG,
-    )
-    x_angle_deg *= np.random.choice(
-        (-1.0, 1.0)
-    )
+    # x_angle_deg = np.random.uniform(
+    #     RESET_TCP_X_ROTATION_MIN_DEG,
+    #     RESET_TCP_X_ROTATION_RANGE_DEG,
+    # )
+    # x_angle_deg *= np.random.choice(
+    #     (-1.0, 1.0)
+    # )
 
     y_angle_deg = np.random.uniform(
         RESET_TCP_Y_ROTATION_MIN_DEG,
