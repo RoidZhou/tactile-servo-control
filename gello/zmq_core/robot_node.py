@@ -68,10 +68,7 @@ class ZMQServerRobot:
                         raise NotImplementedError("Robot does not expose command_gripper")
                     result = self._robot.command_gripper(**args)
                 elif method == "get_observations":
-                    try:
-                        result = self._robot.get_observations()
-                    except RuntimeError as exc:
-                        result = {"error": str(exc)}
+                    result = self._robot.get_observations()
                 else:
                     result = {"error": "Invalid method"}
                     print(result)
@@ -83,6 +80,9 @@ class ZMQServerRobot:
             except zmq.Again:
                 # Timeout occurred - don't spam the console
                 pass
+            except (RuntimeError, ValueError) as exc:
+                # Reply to failed hardware commands without breaking the REP loop.
+                self._socket.send(pickle.dumps({"error": str(exc)}))
 
     def stop(self) -> None:
         """Signal the server to stop serving."""

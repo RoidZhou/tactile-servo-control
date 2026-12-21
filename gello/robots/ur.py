@@ -5,12 +5,35 @@ import numpy as np
 import threading
 from gello.robots.robot import Robot
 from gello.robots.rtde_timing import RTDETimestampTracker
+from gello.robots.zhixing_90d import Zhixing90D
 
 
 class URRobot(Robot):
     """A class representing a UR robot."""
 
-    def __init__(self, robot_ip: str = "192.168.1.10", no_gripper: bool = True):
+    _gripper_90d: Zhixing90D | None = None
+
+    def __init__(
+        self,
+        robot_ip: str = "192.168.1.10",
+        no_gripper: bool = True,
+        *,
+        gripper: str = "rg2",
+        preset_90d: str = "light",
+        settle_90d_s: float = 0.3,
+    ):
+        if gripper not in ("rg2", "90d"):
+            raise ValueError(f"Unknown gripper: {gripper}")
+        use_90d = not no_gripper and gripper == "90d"
+        if use_90d:
+            if (
+                preset_90d not in Zhixing90D.PRESETS
+                or not np.isfinite(settle_90d_s)
+                or settle_90d_s < 0
+            ):
+                raise ValueError("Invalid 90D preset or settling time")
+            from rtde_io import RTDEIOInterface
+
         try:
             import rtde_control
             import rtde_receive
@@ -31,7 +54,15 @@ class URRobot(Robot):
             print(robot_ip)
 
         self.r_inter = rtde_receive.RTDEReceiveInterface(robot_ip)
-        if not no_gripper:
+        if use_90d:
+            io = RTDEIOInterface(robot_ip)
+            try:
+                self._gripper_90d = Zhixing90D(io, self.r_inter, preset_90d, settle_90d_s)
+            except Exception:
+                io.disconnect()
+                raise
+            self.last_gripper_scalar = self._gripper_90d.scalar
+        elif not no_gripper:
             from gello.robots.rg2_gripper import RG2Gripper
 
             self.gripper = RG2Gripper(self.robot, self.command_lock)
@@ -80,12 +111,21 @@ class URRobot(Robot):
             pos = robot_joints
         return pos
 
+    def _arm_ready(self) -> bool:
+        if self._gripper_90d is None:
+            return True
+        if self._gripper_90d.error is not None:
+            raise RuntimeError(self._gripper_90d.error)
+        return not self._gripper_90d.busy
+
     def command_joint_state(self, joint_state: np.ndarray) -> None:
         """Command the leader robot to a given state.
 
         Args:
             joint_state (np.ndarray): The state to command the leader robot to.
         """
+        if not self._arm_ready():
+            return
         velocity = 0.5
         acceleration = 0.5
         dt = 1.0 / 500  # 2ms
@@ -97,14 +137,11 @@ class URRobot(Robot):
         self.robot.servoJ(
             robot_joints, velocity, acceleration, dt, lookahead_time, gain
         )
-        if self._use_gripper:
-            gripper_scalar = float(np.clip(joint_state[-1], 0.0, 1.0))
-            target_width = 110.0 * (1.0 - gripper_scalar)
-            if abs(gripper_scalar - self.last_gripper_scalar) > 0.03:
-                self.gripper.move(target_width, 10)
-                self.last_gripper_pose = target_width
-                self.last_gripper_scalar = gripper_scalar
+        if self._use_gripper and self._gripper_90d is None:
+            self.command_gripper(joint_state[-1])
         self.robot.waitPeriod(t_start)
+        if self._gripper_90d is not None:
+            self.command_gripper(joint_state[-1])
 
     def get_tcp_pose(self) -> np.ndarray:
         """Return UR TCP pose as [x, y, z, rx, ry, rz]."""
@@ -141,6 +178,8 @@ class URRobot(Robot):
     ) -> None:
         tcp_pose = np.asarray(tcp_pose, dtype=float)
         with self.command_lock:
+            if not self._arm_ready():
+                return
             t_start = self.robot.initPeriod()
             self.robot.servoL(
                 tcp_pose.tolist(),
@@ -155,6 +194,11 @@ class URRobot(Robot):
     def command_gripper(self, gripper_scalar: float, force: float = 10.0) -> None:
         if not self._use_gripper:
             return
+        if self._gripper_90d is not None:
+            with self.command_lock:
+                self._gripper_90d.move(float(gripper_scalar))
+                self.last_gripper_scalar = self._gripper_90d.scalar
+            return
         gripper_scalar = float(np.clip(gripper_scalar, 0.0, 1.0))
         target_width = 110.0 * (1.0 - gripper_scalar)
         if abs(gripper_scalar - self.last_gripper_scalar) > 0.03:
@@ -168,6 +212,8 @@ class URRobot(Robot):
         Args:
         joint_state (np.ndarray): The state to command the leader robot to.
         """
+        if not self._arm_ready():
+            return
         velocity = 1
         acceleration = 1
         dt = 1.0 / 25  # 2ms
@@ -180,7 +226,9 @@ class URRobot(Robot):
         )
         # self.robot.servoJ(robot_joints, velocity, acceleration, dt, lookahead_time, gain)
         # print("robot command:", robot_joints)
-        if self._use_gripper:
+        if self._gripper_90d is not None:
+            self.command_gripper(joint_state[-1])
+        elif self._use_gripper:
             gripper_pos = 110 * (1 - joint_state[-1])
             if gripper_pos > 55:
                 send_gripper_pos = 110
@@ -239,11 +287,16 @@ class URRobot(Robot):
             joints = np.append(joints, self.last_gripper_scalar)
         pos_quat = np.zeros(7)
         gripper_pos = np.array([joints[-1]])
+        gripper_90d = self._gripper_90d
+        gripper_model = "rg2" if self._use_gripper else None
         return {
             "joint_positions": joints,
             "joint_velocities": joints,
             "ee_pos_quat": pos_quat,
             "gripper_position": gripper_pos,
+            "gripper_model": "90d" if gripper_90d is not None else gripper_model,
+            "gripper_busy": gripper_90d.busy if gripper_90d is not None else False,
+            "gripper_error": gripper_90d.error if gripper_90d is not None else None,
             "tcp_force": tcp_force,
             "tcp_pose": tcp_pose,
             "observation_timestamp": observation_timestamp,
@@ -259,6 +312,9 @@ class URRobot(Robot):
 
     def close(self) -> None:
         self._timestamp_tracker.close()
+        if self._gripper_90d is not None:
+            with self.command_lock:
+                self._gripper_90d.io.disconnect()
 
 
 def main():

@@ -1,4 +1,4 @@
-"""Start the real UR/RG2, RealSense, and Xense ZMQ nodes."""
+"""Start the UR, RealSense, and Xense ZMQ nodes."""
 
 import threading
 from dataclasses import dataclass
@@ -23,6 +23,9 @@ from gello.zmq_core.tactile_node import ZMQServerTactile
 @dataclass
 class Args:
     robot: Literal["ur", "none", "print"] = "ur"
+    gripper: Literal["rg2", "90d"] = "rg2"
+    preset_90d: Literal["light", "medium", "heavy"] = "light"
+    settle_90d_s: float = 0.3
     robot_port: int = 6001
     wrist_camera_port: int = 5000
     base_camera_port: int = 5001
@@ -58,7 +61,13 @@ def make_robot(args: Args):
     if args.robot == "ur":
         from gello.robots.ur import URRobot
 
-        return URRobot(robot_ip=args.robot_ip, no_gripper=False)
+        return URRobot(
+            robot_ip=args.robot_ip,
+            no_gripper=False,
+            gripper=args.gripper,
+            preset_90d=args.preset_90d,
+            settle_90d_s=args.settle_90d_s,
+        )
     if args.robot in ("none", "print"):
         return PrintRobot(7)
     raise NotImplementedError("Choose one of: ur, none, print")

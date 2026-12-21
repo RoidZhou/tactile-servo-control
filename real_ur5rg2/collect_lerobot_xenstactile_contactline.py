@@ -1,4 +1,5 @@
 import argparse
+import json
 import shutil
 import sys
 import time
@@ -258,7 +259,7 @@ lerobot_dataset_module.aggregate_stats = aggregate_stats_with_channelwise_tactil
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Collect LeRobot/SmolVLA episodes on a real UR5 + RG2 with "
+            "Collect LeRobot/SmolVLA episodes on a real UR5 with RG2 or 90D and "
             "dual Xense tactile sensors and keyboard teleop."
         )
     )
@@ -542,7 +543,10 @@ def parse_args() -> argparse.Namespace:
         help="Torque deadband in Nm to avoid chattering near the threshold.",
     )
     parser.add_argument("--image-size", type=int, default=256)
-    parser.add_argument("--gripper-force", type=float, default=4.0)
+    parser.add_argument(
+        "--gripper-force", type=float, default=4.0,
+        help="RG2 force in N. Set the 90D preset in launch_nodes.py.",
+    )
     parser.add_argument(
         "--ou-frames", type=int, default=800,
         help="Fresh synchronized frames saved per closed-gripper OU trajectory.",
@@ -638,25 +642,30 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def make_dataset(args: argparse.Namespace) -> LeRobotDataset:
+def make_dataset(args: argparse.Namespace, robot_type: str = "ur5_rg2") -> LeRobotDataset:
     root = Path(args.root)
     complete_dataset = (root / "meta").exists() and (root / "data").exists()
+
+    def load_existing() -> LeRobotDataset:
+        info = json.loads((root / "meta" / "info.json").read_text())
+        if info.get("robot_type", "ur5_rg2") != robot_type:
+            raise ValueError(f"Dataset {root} was recorded with a different gripper. Use a new --root.")
+        print(f"Load existing dataset from {root}")
+        return LeRobotDataset(args.repo_id, root=str(root))
 
     if args.overwrite and root.exists():
         confirm_and_rmtree(root, reason="--overwrite")
         complete_dataset = False
 
     if complete_dataset and args.resume:
-        print(f"Load existing dataset from {root}")
-        return LeRobotDataset(args.repo_id, root=str(root))
+        return load_existing()
 
     if root.exists():
         if complete_dataset:
             print(f"Directory {root} already contains a LeRobot dataset.")
             ans = input("Overwrite it, continue saving, or quit? [o/c/q] ").strip().lower()
             if ans in ("c", "continue", "r", "resume"):
-                print(f"Load existing dataset from {root}")
-                return LeRobotDataset(args.repo_id, root=str(root))
+                return load_existing()
             if ans in ("o", "overwrite", "y", "yes"):
                 confirm_and_rmtree(root)
             else:
@@ -794,7 +803,7 @@ def make_dataset(args: argparse.Namespace) -> LeRobotDataset:
     return LeRobotDataset.create(
         repo_id=args.repo_id,
         root=str(root),
-        robot_type="ur5_rg2",
+        robot_type=robot_type,
         fps=args.fps,
         features=features,
         image_writer_threads=4,
@@ -1618,7 +1627,7 @@ class KeyboardTeleop:
         self.pygame = pygame
         pygame.init()
         self.screen = pygame.display.set_mode((520, 160))
-        pygame.display.set_caption("UR5 RG2 keyboard collection")
+        pygame.display.set_caption("UR5 keyboard collection")
         self.gripper_closed = False
         self.screw_direction = 0
         self._paint((80, 80, 80))
@@ -2047,7 +2056,11 @@ def main() -> None:
 
         robot_dofs = robot.num_dofs()
         if robot_dofs != 7:
-            raise RuntimeError(f"Expected UR5 + RG2 robot with 7 DoF, got {robot_dofs}.")
+            raise RuntimeError(f"Expected UR5 with a gripper and 7 DoF, got {robot_dofs}.")
+        initial_robot = robot.get_observations()
+        if initial_robot.get("gripper_error"):
+            raise RuntimeError(initial_robot["gripper_error"])
+        using_90d = initial_robot.get("gripper_model") == "90d"
         base_camera.read((args.image_size, args.image_size))
         wrist_camera.read((args.image_size, args.image_size))
         if left_tactile is not None and right_tactile is not None:
@@ -2055,8 +2068,7 @@ def main() -> None:
             format_tactile_frame_from_args(right_tactile.read(), args)
             if args.tactile_time_sync:
                 # 旧节点没有历史接口/同包 TCP 时启动即报错，避免静默退回不同步保存。
-                observation = robot.get_observations()
-                if "observation_timestamp" not in observation or "tcp_pose" not in observation:
+                if "observation_timestamp" not in initial_robot or "tcp_pose" not in initial_robot:
                     raise RuntimeError("Robot timing interface is missing; restart launch_nodes.py")
                 left_tactile.recording_timestamps()
                 right_tactile.recording_timestamps()
@@ -2090,7 +2102,7 @@ def main() -> None:
             f"Original error: {exc}"
         ) from exc
 
-    dataset = make_dataset(args)
+    dataset = make_dataset(args, robot_type="ur5_90d" if using_90d else "ur5_rg2")
     store_tactile, store_force = validate_requested_sensor_features(dataset, args)
     synchronizer = (JointTactileSynchronizer(args.tactile_sync_max_skew_ms / 1000)
                     if store_tactile and args.collect_tactile and args.tactile_time_sync else None)
@@ -2130,6 +2142,8 @@ def main() -> None:
             f"max_rot_correction={force_safety.max_correction[3:].tolist()} rad"
         )
     teleop = KeyboardTeleop()
+    if using_90d:
+        teleop.gripper_closed = bool(initial_robot["joint_positions"][-1])
     preview = PreviewWindow(enabled=not args.no_preview)
 
     obj_init = np.zeros(9, dtype=np.float32)
@@ -2165,7 +2179,8 @@ def main() -> None:
     print("  L: random reset, close, collect one OU trajectory, save, open, repeat")
     print("  O: capture current TCP orientation for L reset")
     print("  M: set TCP x/y to 0.0378/-0.5468, keep z, set vertical reset orientation")
-    print("  SPACE: toggle RG2, Z: clear current episode, ENTER: save episode, ESC: exit")
+    gripper_label = "90D" if using_90d else "RG2"
+    print(f"  SPACE: toggle {gripper_label}, Z: clear current episode, ENTER: save episode, ESC: exit")
 
     try:
         while episode_id < args.num_episodes:
@@ -2181,6 +2196,9 @@ def main() -> None:
             #     f"[x,y,z]=[{tcp_pose[0]: .4f}, {tcp_pose[1]: .4f}, {tcp_pose[2]: .4f}]"
             # )
             obs_before = robot.get_observations()
+            if obs_before.get("gripper_error"):
+                raise RuntimeError(obs_before["gripper_error"])
+            gripper_ready = not obs_before.get("gripper_busy", False)
             if synchronizer is not None:
                 try:
                     synchronizer.add_state(obs_before)
@@ -2310,7 +2328,7 @@ def main() -> None:
                     # 任意手动按键事件都可以中止后续自动循环。
                     reset_sequence_phase = None
 
-            # 当前 episode 保存后，持续保持打开命令并等待夹爪实际打开。
+            # 当前 episode 保存后，保持打开命令并等待夹爪状态稳定。
             elif reset_sequence_phase == "opening":
                 teleop.gripper_closed = False
                 gripper = 0.0
@@ -2323,8 +2341,8 @@ def main() -> None:
                 if event is not None:
                     # 手动事件可以中止后续自动循环。
                     reset_sequence_phase = None
-                elif abs(float(current_joints[-1])) <= 0.03:
-                    # 确认夹爪实际打开后，才创建并录制下一条 episode。
+                elif gripper_ready and abs(float(current_joints[-1])) <= 0.03:
+                    # 夹爪状态稳定后，才开始下一条 episode。
                     reset_episode_buffer(dataset, synchronizer)
                     # 移动过程中不保存
                     recording = False
@@ -2376,6 +2394,7 @@ def main() -> None:
                 elif (
                     reset_close_wait_until is not None
                     and time.monotonic() >= reset_close_wait_until
+                    and gripper_ready
                 ):
                     ou_initial_tcp_pose = np.asarray(
                         robot.get_tcp_pose(), dtype=np.float64
@@ -2443,7 +2462,7 @@ def main() -> None:
                     print("自动保存完成，等待夹爪打开")
 
                     if episode_saved and episode_id < args.num_episodes:
-                        # 下一帧进入 opening，确认实际打开后再开始下一条 episode。
+                        # 下一帧进入 opening，等待打开状态稳定后再开始下一条 episode。
                         reset_sequence_phase = "opening"
                     elif not episode_saved:
                         print("自动流程结束：当前没有可以保存的数据帧")
