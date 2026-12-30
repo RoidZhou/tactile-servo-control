@@ -1,0 +1,285 @@
+{
+  "left": {
+    "serial": "OG001783",
+    "mesh_unit_m": 0.01,
+    "T_GS": [
+      [
+        0.9950988837962125,
+        -0.08403552149722471,
+        0.05211758430916056,
+        0.0015229327436396432
+      ],
+      [
+        0.05263192504060109,
+        0.003915268139562509,
+        -0.9986063043772134,
+        0.014212617186921397
+      ],
+      [
+        0.08371434724139869,
+        0.996455067628283,
+        0.008319030223631289,
+        -0.012912492550716945
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "right": {
+    "serial": "OG001782",
+    "mesh_unit_m": 0.01,
+    "T_GS": [
+      [
+        -0.9980811062827417,
+        -0.060527464626730317,
+        -0.013058763619815192,
+        0.0026322963621727663
+      ],
+      [
+        -0.012673981741191555,
+        -0.006736721862069612,
+        0.9998969880769606,
+        -0.015806242663452822
+      ],
+      [
+        -0.06060920283457137,
+        0.9981437985603141,
+        0.005956670827293727,
+        -0.019126055278664556
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "T_GO_initial": [
+    [
+      -1.0,
+      -0.0,
+      -1.2246467991473532e-16,
+      0.0010000000000000159
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      1.2246467991473532e-16,
+      -0.0,
+      -1.0,
+      0.009000000000000001
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "contact_threshold_mm": 0.1,
+  "min_points_per_side": 6,
+  "rank_ratio": 0.001,
+  "max_rms_mm": 2.0,
+  "max_pair_skew_ms": 20.0,
+  "reference_frame": "fingertip_center",
+  "T_GF": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.1
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sdf_padding_mm": 5.0,
+  "initialization": {
+    "method": "fixed_nut_multiframe_sdf",
+    "calibration": {
+      "left": {
+        "frames": 27,
+        "training_frames": 21,
+        "held_out_frames": 6,
+        "normal_excitation_ratio": 0.0298361072608,
+        "rank": 6,
+        "relative_singular_values": [
+          1.0,
+          0.4791184639734049,
+          0.3210603096912532,
+          0.17092516314760975,
+          0.14378953380692996,
+          0.09815016898169755
+        ],
+        "training_rms_mm": 0.9387963480474825,
+        "held_out_rms_mm": 0.9124068866741859,
+        "optimizer_evaluations": 24,
+        "normal_alignment_rms_deg": 4.121602635539198,
+        "target_normal_spread_rms_deg": 3.2480610882291385
+      },
+      "right": {
+        "frames": 20,
+        "training_frames": 16,
+        "held_out_frames": 4,
+        "normal_excitation_ratio": 0.033948905724350484,
+        "rank": 6,
+        "relative_singular_values": [
+          1.0,
+          0.4994374259358862,
+          0.2489470790401265,
+          0.0770960930558142,
+          0.04293126405140957,
+          0.036347056340089036
+        ],
+        "training_rms_mm": 0.9865435347952691,
+        "held_out_rms_mm": 0.7441112853555603,
+        "optimizer_evaluations": 33,
+        "normal_alignment_rms_deg": 3.5157710323724425,
+        "target_normal_spread_rms_deg": 2.9264835493673917
+      }
+    },
+    "assumptions": [
+      "nut pose fixed in base",
+      "fixed sensor mounts and jaw width",
+      "opposite nut Y faces and calibrated mesh metric scale"
+    ],
+    "T_WO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0365
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        -0.5474
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.028
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "input_episodes": [
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000000.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000001.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000002.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000003.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000004.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000005.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000006.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000007.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000008.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000009.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000010.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000011.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000012.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000013.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000014.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000015.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000016.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000017.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000018.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000019.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000020.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000021.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000022.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000023.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000024.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000025.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000026.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000027.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000028.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000029.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000030.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000031.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000032.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000033.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000034.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000035.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000036.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000037.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000038.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000039.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000040.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000041.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000042.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000043.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000044.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000045.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000046.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000047.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000048.npz",
+      "/home/mel/ybzhou/tactile-servo-control/xense_nut_pose/runs/multiframe_servo_calibration/meta/xense_mesh/episode_000049.npz"
+    ],
+    "synchronized_frames": 31,
+    "time_rejected_frames": 19,
+    "T_WF_tracking_reference": [
+      [
+        -1.0,
+        0.0,
+        1.2246467991473532e-16,
+        0.03750000000000001
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        -0.5474
+      ],
+      [
+        -1.2246467991473532e-16,
+        0.0,
+        -1.0,
+        0.037000000000000005
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "tracking_reference_tcp_pose": [
+      0.0375,
+      -0.5474,
+      0.137,
+      0.0,
+      3.141592653589793,
+      0.0
+    ]
+  }
+}

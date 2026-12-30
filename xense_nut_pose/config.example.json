@@ -1,0 +1,10 @@
+{
+  "left":  {"serial": "OG001783", "mesh_unit_m": 0.01, "T_GS": null},
+  "right": {"serial": "OG001782", "mesh_unit_m": 0.01, "T_GS": null},
+  "T_GO_initial": null,
+  "contact_threshold_mm": 0.1,
+  "min_points_per_side": 6,
+  "rank_ratio": 0.01,
+  "max_rms_mm": 1.0,
+  "max_pair_skew_ms": 20.0
+}

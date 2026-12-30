@@ -59,7 +59,7 @@ RESET_TCP_POSITION = np.asarray([ 0.107776706, -0.696389763,  0.199836926], dtyp
 # ABS_TCP_BD = [0.0375347175, -0.5471017194, 0.137, 0.0, np.pi, 0.0]
 
 # 10.18标定
-ABS_TCP_BD = [0.0365, -0.5474, 0.137, 0.0, np.pi, 0.0]
+ABS_TCP_BD = [0.0375, -0.5474, 0.137, 0.0, np.pi, 0.0]
 CALIBRATED_TCP_POSE_BASE = np.asarray(
     ABS_TCP_BD,
     dtype=np.float64,
@@ -83,7 +83,7 @@ RESET_ORIENTATION_TCP_XY = np.asarray([0.0375347175, -0.5471017194], dtype=np.fl
 # RESET_TCP_Y_ROTATION_RANGE_DEG = 0.0
 
 RESET_TCP_POSITION_RANDOM_MIN_X = 0.002
-RESET_TCP_POSITION_RANDOM_RANGE_X = 0.003
+RESET_TCP_POSITION_RANDOM_RANGE_X = 0.000
 RESET_TCP_POSITION_RANDOM_RANGE_Y = 0.002
 RESET_TCP_POSITION_RANDOM_RANGE_Z = 0.003
 RESET_TCP_X_ROTATION_RANGE_DEG = 5.0
@@ -1685,11 +1685,11 @@ def sample_random_reset_tcp() -> np.ndarray:
 
     position_offset = np.asarray(
         [
-            # np.random.uniform(
-            #     -RESET_TCP_POSITION_RANDOM_RANGE_X,
-            #     RESET_TCP_POSITION_RANDOM_RANGE_X,
-            # ),
-            x_offset,
+            np.random.uniform(
+                -RESET_TCP_POSITION_RANDOM_RANGE_X,
+                RESET_TCP_POSITION_RANDOM_RANGE_X,
+            ),
+            # x_offset,
             
             np.random.uniform(
                 -RESET_TCP_POSITION_RANDOM_RANGE_Y,
@@ -2053,6 +2053,9 @@ def main() -> None:
             #     f"[x,y,z]=[{tcp_pose[0]: .4f}, {tcp_pose[1]: .4f}, {tcp_pose[2]: .4f}]"
             # )
             obs_before = robot.get_observations()
+            if obs_before.get("gripper_error"):
+                raise RuntimeError(obs_before["gripper_error"])
+            gripper_ready = not obs_before.get("gripper_busy", False)
             if synchronizer is not None:
                 try:
                     synchronizer.add_state(obs_before)
@@ -2195,7 +2198,7 @@ def main() -> None:
                 if event is not None:
                     # 手动事件可以中止后续自动循环。
                     reset_sequence_phase = None
-                elif abs(float(current_joints[-1])) <= 0.03:
+                elif gripper_ready and abs(float(current_joints[-1])) <= 0.03:
                     # 确认夹爪实际打开后，才创建并录制下一条 episode。
                     reset_episode_buffer(dataset, synchronizer)
                     # 移动过程中不保存
@@ -2222,7 +2225,7 @@ def main() -> None:
                     reset_sequence_phase = None
                     reset_close_wait_until = None
                 elif reset_sequence_phase == "closing":
-                    if abs(float(current_joints[-1]) - 1.0) <= 0.03:
+                    if gripper_ready and abs(float(current_joints[-1]) - 1.0) <= 0.03:
                         # 从确认夹爪闭合的时刻开始计时，等待期间仍持续采集数据。
                         reset_close_wait_until = (
                             time.monotonic() + AUTO_RESET_CLOSE_WAIT_SECONDS
